@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>NewsBot Intelligence System 2.0</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 30px; background: #f4f4f9; color: #333; }
+        .container { max-width: 900px; margin: auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        textarea { width: 100%; height: 120px; padding: 10px; margin-bottom: 15px; border-radius: 4px; border: 1px solid #ccc; box-sizing: border-box; }
+        button { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 16px; }
+        button:hover { background: #0056b3; }
+        .result { margin-top: 20px; padding: 15px; background: #e9ecef; border-radius: 4px; display: none; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .box { background: #fff; padding: 15px; border-radius: 4px; border: 1px solid #dee2e6; }
+        h4 { margin-top: 0; color: #007bff; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>NewsBot Intelligence System 2.0</h2>
+        <p>Enter news article text for classification, bias detection, and summarization:</p>
+        <textarea id="newsText" placeholder="Paste article text here..."></textarea>
+        <br>
+        <button onclick="analyzeText()" id="btnAnalyze">Analyze News</button>
+        
+        <div id="resultBox" class="result">
+            <h3>Analysis Results:</h3>
+            <div class="grid">
+                <div class="box">
+                    <h4>Core ML Analysis</h4>
+                    <p><strong>Intent:</strong> <span id="resIntent"></span></p>
+                    <p><strong>Category:</strong> <span id="resCategory"></span></p>
+                    <p><strong>Confidence:</strong> <span id="resConfidence"></span></p>
+                    <p><strong>Language:</strong> <span id="resLang"></span></p>
+                </div>
+                <div class="box">
+                    <h4>Advanced Transformers (BERT/BART)</h4>
+                    <p><strong>Bias Detection:</strong> <span id="resBias"></span></p>
+                    <p><strong>Deep Sentiment:</strong> <span id="resBert"></span></p>
+                    <p><strong>Basic Sentiment:</strong> <span id="resSentimentText"></span></p>
+                </div>
+            </div>
+            
+            <div class="box" style="margin-bottom: 15px;">
+                <h4>Named Entities (NER)</h4>
+                <p id="resEntities"></p>
+            </div>
+            
+            <div class="box">
+                <h4>Summary</h4>
+                <p id="resSummary"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function analyzeText() {
+            const text = document.getElementById('newsText').value;
+            const btn = document.getElementById('btnAnalyze');
+            
+            if (!text) return alert('Please enter some text!');
+            
+            btn.innerText = "Analyzing (Downloading models on first run takes time)...";
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text })
+                });
+                
+                const data = await response.json();
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+                
+                document.getElementById('resIntent').innerText = data.intent;
+                document.getElementById('resCategory').innerText = data.category;
+                document.getElementById('resConfidence').innerText = (data.confidence * 100).toFixed(2) + '%';
+                document.getElementById('resLang').innerText = data.source_language;
+                
+                document.getElementById('resBias').innerText = data.bias.bias_label + ' (' + (data.bias.score * 100).toFixed(1) + '%)';
+                document.getElementById('resBert').innerText = data.bert_sentiment.label + ' (' + (data.bert_sentiment.score * 100).toFixed(1) + '%)';
+                document.getElementById('resSentimentText').innerText = data.sentiment.sentiment + ' (Polarity: ' + data.sentiment.polarity + ')';
+                
+                let ents = data.entities.map(e => e.text + ' [' + e.label + ']').join(', ');
+                document.getElementById('resEntities').innerText = ents || 'No entities found';
+                
+                document.getElementById('resSummary').innerText = data.summary;
+                document.getElementById('resultBox').style.display = 'block';
+            } catch (err) {
+                alert("Error connecting to server.");
+            } finally {
+                btn.innerText = "Analyze News";
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
